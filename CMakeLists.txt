@@ -47,7 +47,7 @@ if(BUILD_TESTS)
   FetchContent_MakeAvailable(Catch2)
 
   enable_testing()
-  add_executable(tests tests/test_engine.cpp tests/test_market_risk.cpp tests/test_backtest.cpp tests/test_batch.cpp tests/test_sliding_window.cpp)
+  add_executable(tests tests/test_engine.cpp tests/test_market_risk.cpp tests/test_backtest.cpp tests/test_batch.cpp tests/test_sliding_window.cpp tests/test_per_loan_rho.cpp)
   target_link_libraries(tests PRIVATE creditmc Catch2::Catch2WithMain)
 
   list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)

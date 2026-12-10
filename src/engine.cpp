@@ -150,8 +150,19 @@ void validate(const Portfolio& p, std::size_t n_scenarios) {
     if (p.ead.size() != n || p.lgd.size() != n) {
         throw std::invalid_argument("pd, ead, and lgd must have the same length");
     }
-    if (!(p.rho > 0.0 && p.rho < 1.0)) {
-        throw std::invalid_argument("rho must be in (0,1)");
+    if (p.rho_per_loan.empty()) {
+        if (!(p.rho > 0.0 && p.rho < 1.0)) {
+            throw std::invalid_argument("rho must be in (0, 1)");
+        }
+    } else {
+        if (p.rho_per_loan.size() != n) {
+            throw std::invalid_argument("rho_per_loan must have one entry per obligor");
+        }
+        for (double r : p.rho_per_loan) {
+            if (!(r > 0.0 && r < 1.0)) {
+                throw std::invalid_argument("each rho must be in (0, 1)");
+            }
+        }
     }
     if (n_scenarios == 0){
         throw std::invalid_argument("n_scenarios must be positive");
@@ -185,8 +196,14 @@ std::vector<double> simulate_losses(const Portfolio& portfolio,
         threshold[i] = norm_inv_cdf(portfolio.pd[i]);
         loss_if_default[i] = portfolio.ead[i] * portfolio.lgd[i];
     }
-    const double sqrt_rho = std::sqrt(portfolio.rho);
-    const double sqrt_one_minus_rho = std::sqrt(1.0 - portfolio.rho);
+    // Loading of each obligor on the common factor (sqrt(rho)) and on its own shock (sqrt(1 - rho)).
+    std::vector<double> sqrt_rho(n_obligors);
+    std::vector<double> sqrt_one_minus_rho(n_obligors);
+    for (std::size_t i = 0; i < n_obligors; ++i) {
+        const double rho_i = portfolio.rho_per_loan.empty() ? portfolio.rho : portfolio.rho_per_loan[i];
+        sqrt_rho[i] = std::sqrt(rho_i);
+        sqrt_one_minus_rho[i] = std::sqrt(1.0 - rho_i);
+    }
 
     std::vector<double> losses(n_scenarios);
 
@@ -217,7 +234,7 @@ std::vector<double> simulate_losses(const Portfolio& portfolio,
                 double loss = 0.0;
                 for (std::size_t i = 0; i < n_obligors; ++i) {
                     const double eps = normal();
-                    const double asset = sqrt_rho * z + sqrt_one_minus_rho * eps;
+                    const double asset = sqrt_rho[i] * z + sqrt_one_minus_rho[i] * eps;
                     if (asset < threshold[i]) {
                         loss += loss_if_default[i];
                     }

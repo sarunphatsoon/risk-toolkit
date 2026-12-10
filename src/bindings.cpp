@@ -42,10 +42,21 @@ py::array_t<double> to_array(const std::vector<double>& values) {
 }
 
 py::array_t<double> simulate(const DoubleArray& pd, const DoubleArray& ead, const DoubleArray& lgd,
-                             double rho, std::size_t n_scenarios, std::uint64_t seed,
+                             const py::object& rho, std::size_t n_scenarios, std::uint64_t seed,
                              unsigned n_threads) {
-    creditmc::Portfolio portfolio{to_vector(pd, "pd"), to_vector(ead, "ead"),
-                                  to_vector(lgd, "lgd"), rho};
+    creditmc::Portfolio portfolio{to_vector(pd, "pd"), to_vector(ead, "ead"), to_vector(lgd, "lgd"), 0.0, {}};
+
+    // rho is either one number for the whole portfolio or one number per loan (list or array).
+    if (py::isinstance<py::array>(rho) || py::isinstance<py::list>(rho) || py::isinstance<py::tuple>(rho)) {
+        const DoubleArray values = rho.cast<DoubleArray>();
+        if (values.ndim() == 0) {
+            portfolio.rho = values.data()[0];
+        } else {
+            portfolio.rho_per_loan = to_vector(values, "rho");
+        }
+    } else {
+        portfolio.rho = rho.cast<double>();
+    }
 
     std::vector<double> losses;
     {
